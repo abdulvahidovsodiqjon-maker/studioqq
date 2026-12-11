@@ -1,0 +1,299 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Workspace" referent="RBX0">
+		<Properties>
+			<string name="Name">Workspace</string>
+		</Properties>
+		<Item class="Part" referent="RBX1">
+			<Properties>
+				<string name="Name">Baseplate</string>
+				<bool name="Anchored">true</bool>
+				<Vector3 name="size">
+					<X>512</X>
+					<Y>20</Y>
+					<Z>512</Z>
+				</Vector3>
+				<CoordinateFrame name="CFrame">
+					<X>0</X>
+					<Y>-10</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="SpawnLocation" referent="RBX2">
+			<Properties>
+				<string name="Name">SpawnLocation</string>
+				<bool name="Anchored">true</bool>
+				<Vector3 name="size">
+					<X>12</X>
+					<Y>1</Y>
+					<Z>12</Z>
+				</Vector3>
+				<CoordinateFrame name="CFrame">
+					<X>0</X>
+					<Y>0.5</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="ReplicatedStorage" referent="RBX3">
+		<Properties>
+			<string name="Name">ReplicatedStorage</string>
+		</Properties>
+	</Item>
+	<Item class="ServerScriptService" referent="RBX4">
+		<Properties>
+			<string name="Name">ServerScriptService</string>
+		</Properties>
+		<Item class="Script" referent="RBX5">
+			<Properties>
+				<string name="Name">ClickerServer</string>
+				<ProtectedString name="Source"><![CDATA[local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DataStoreService = game:GetService("DataStoreService")
+
+local store = DataStoreService:GetDataStore("ClickerData_v1")
+
+local clickEvent = Instance.new("RemoteEvent")
+clickEvent.Name = "Click"
+clickEvent.Parent = RS
+
+local upgradeEvent = Instance.new("RemoteEvent")
+upgradeEvent.Name = "Upgrade"
+upgradeEvent.Parent = RS
+
+local lastClick = {}
+
+local function save(player)
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then return end
+	local data = {
+		Clicks = ls.Clicks.Value,
+		Power = ls.Power.Value,
+		Auto = ls.Auto.Value,
+	}
+	pcall(function()
+		store:SetAsync("P_" .. player.UserId, data)
+	end)
+end
+
+Players.PlayerAdded:Connect(function(player)
+	local ls = Instance.new("Folder")
+	ls.Name = "leaderstats"
+
+	local clicks = Instance.new("IntValue")
+	clicks.Name = "Clicks"
+	clicks.Parent = ls
+
+	local power = Instance.new("IntValue")
+	power.Name = "Power"
+	power.Value = 1
+	power.Parent = ls
+
+	local auto = Instance.new("IntValue")
+	auto.Name = "Auto"
+	auto.Parent = ls
+
+	local ok, data = pcall(function()
+		return store:GetAsync("P_" .. player.UserId)
+	end)
+	if ok and data then
+		clicks.Value = data.Clicks or 0
+		power.Value = data.Power or 1
+		auto.Value = data.Auto or 0
+	end
+
+	ls.Parent = player
+end)
+
+Players.PlayerRemoving:Connect(save)
+
+game:BindToClose(function()
+	for _, p in ipairs(Players:GetPlayers()) do
+		save(p)
+	end
+end)
+
+clickEvent.OnServerEvent:Connect(function(player)
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then return end
+	local now = os.clock()
+	if lastClick[player] and now - lastClick[player] < 0.05 then return end
+	lastClick[player] = now
+	ls.Clicks.Value += ls.Power.Value
+end)
+
+upgradeEvent.OnServerEvent:Connect(function(player, kind)
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then return end
+	if kind == "Power" then
+		local cost = 25 * ls.Power.Value
+		if ls.Clicks.Value >= cost then
+			ls.Clicks.Value -= cost
+			ls.Power.Value += 1
+		end
+	elseif kind == "Auto" then
+		local cost = 100 * (ls.Auto.Value + 1)
+		if ls.Clicks.Value >= cost then
+			ls.Clicks.Value -= cost
+			ls.Auto.Value += 1
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+	lastClick[p] = nil
+end)
+
+-- Auto-clicker: har soniyada
+while true do
+	task.wait(1)
+	for _, p in ipairs(Players:GetPlayers()) do
+		local ls = p:FindFirstChild("leaderstats")
+		if ls and ls.Auto.Value > 0 then
+			ls.Clicks.Value += ls.Auto.Value * ls.Power.Value
+		end
+	end
+end
+]]></ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="StarterGui" referent="RBX6">
+		<Properties>
+			<string name="Name">StarterGui</string>
+		</Properties>
+		<Item class="LocalScript" referent="RBX7">
+			<Properties>
+				<string name="Name">ClickerUI</string>
+				<ProtectedString name="Source"><![CDATA[local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local clickEvent = RS:WaitForChild("Click")
+local upgradeEvent = RS:WaitForChild("Upgrade")
+
+local ls = player:WaitForChild("leaderstats")
+local clicks = ls:WaitForChild("Clicks")
+local power = ls:WaitForChild("Power")
+local auto = ls:WaitForChild("Auto")
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ClickerGui"
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+local function corner(obj, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r)
+	c.Parent = obj
+end
+
+local counter = Instance.new("TextLabel")
+counter.Size = UDim2.new(0, 400, 0, 70)
+counter.Position = UDim2.new(0.5, -200, 0.08, 0)
+counter.BackgroundTransparency = 1
+counter.TextColor3 = Color3.new(1, 1, 1)
+counter.TextStrokeTransparency = 0.5
+counter.Font = Enum.Font.GothamBold
+counter.TextScaled = true
+counter.Parent = gui
+
+local info = Instance.new("TextLabel")
+info.Size = UDim2.new(0, 400, 0, 30)
+info.Position = UDim2.new(0.5, -200, 0.08, 72)
+info.BackgroundTransparency = 1
+info.TextColor3 = Color3.fromRGB(255, 230, 120)
+info.TextStrokeTransparency = 0.6
+info.Font = Enum.Font.Gotham
+info.TextScaled = true
+info.Parent = gui
+
+local big = Instance.new("TextButton")
+big.Size = UDim2.new(0, 220, 0, 220)
+big.Position = UDim2.new(0.5, -110, 0.5, -110)
+big.BackgroundColor3 = Color3.fromRGB(255, 170, 0)
+big.Text = "CLICK!"
+big.TextColor3 = Color3.new(1, 1, 1)
+big.Font = Enum.Font.GothamBlack
+big.TextScaled = true
+big.AutoButtonColor = false
+big.Parent = gui
+corner(big, 110)
+
+local function upgradeButton(yOffset, color)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 260, 0, 60)
+	b.Position = UDim2.new(1, -280, 0.5, yOffset)
+	b.BackgroundColor3 = color
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextScaled = true
+	b.Parent = gui
+	corner(b, 12)
+	return b
+end
+
+local powerBtn = upgradeButton(-70, Color3.fromRGB(60, 170, 90))
+local autoBtn = upgradeButton(10, Color3.fromRGB(70, 120, 220))
+
+local function refresh()
+	counter.Text = "Clicks: " .. clicks.Value
+	info.Text = "Kuch: +" .. power.Value .. "  |  Auto: " .. auto.Value .. "/s"
+	powerBtn.Text = "+1 Kuch (" .. (25 * power.Value) .. ")"
+	autoBtn.Text = "+1 Auto (" .. (100 * (auto.Value + 1)) .. ")"
+end
+
+clicks.Changed:Connect(refresh)
+power.Changed:Connect(refresh)
+auto.Changed:Connect(refresh)
+refresh()
+
+big.MouseButton1Click:Connect(function()
+	clickEvent:FireServer()
+	big.Size = UDim2.new(0, 200, 0, 200)
+	big.Position = UDim2.new(0.5, -100, 0.5, -100)
+	TweenService:Create(big, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 220, 0, 220),
+		Position = UDim2.new(0.5, -110, 0.5, -110),
+	}):Play()
+end)
+
+powerBtn.MouseButton1Click:Connect(function()
+	upgradeEvent:FireServer("Power")
+end)
+
+autoBtn.MouseButton1Click:Connect(function()
+	upgradeEvent:FireServer("Auto")
+end)
+]]></ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="Lighting" referent="RBX8">
+		<Properties>
+			<string name="Name">Lighting</string>
+		</Properties>
+	</Item>
+</roblox>
